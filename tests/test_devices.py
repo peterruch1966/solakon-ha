@@ -1,6 +1,6 @@
 import unittest
 
-from solakon_local.devices import find_device, pick_inverter, pick_heatpump, pick_meter, pick_wallbox, sensors_of
+from solakon_local.devices import find_device, pick_consumer_energy, pick_inverter, pick_heatpump, pick_meter, pick_wallbox, sensors_of
 
 
 def energy(unit, name):
@@ -130,6 +130,19 @@ class PickSensorsTest(unittest.TestCase):
         entries = [{**e, "unit_of_measurement": "W"} if e["entity_id"] == eid else e for e in ENTRIES]
         states = {**STATES, eid: {"state": "unavailable", "attributes": {"friendly_name": "Vitocal Power consumption"}}}
         self.assertEqual(pick_heatpump(sensors_of(entries, states, "dev-vitocal"))["heatpumpPower"], eid)
+
+    def test_consumer_energy(self):
+        # Smart plug of a freezer: a broken counter named only "Gefrierschrank", the real energy counter and a
+        # daily one; a dryer plug with "Energie gesamt".
+        def e(eid, name, sc="total_increasing"):
+            return {"entityId": eid, "name": name, "unit": "kWh", "deviceClass": "energy", "stateClass": sc, "state": "1"}
+        self.assertEqual(pick_consumer_energy([e("sensor.gefrierschrank", "Gefrierschrank"),
+                                               e("sensor.gefrierschrank_energy", "Gefrierschrank Energie"),
+                                               e("sensor.gefrierschrank_energy_today", "Gefrierschrank Energie heute")]),
+                         "sensor.gefrierschrank_energy")
+        self.assertEqual(pick_consumer_energy([e("sensor.trockner_energie_gesamt", "Trockner Energie gesamt")]),
+                         "sensor.trockner_energie_gesamt")
+        self.assertEqual(pick_consumer_energy([e("sensor.x", "X Energie", sc=None)]), "")
 
     def test_nothing_to_pick(self):
         self.assertEqual(pick_meter([]), {"gridPower": "", "gridImportEnergy": "", "gridExportEnergy": ""})

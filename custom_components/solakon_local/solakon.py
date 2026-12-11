@@ -18,6 +18,7 @@ from .devices import (
     POWER_SCALE,
     device_info,
     find_device,
+    pick_consumer_energy,
     pick_heatpump,
     pick_inverter,
     pick_meter,
@@ -95,6 +96,8 @@ class Solakon:
         self.extra: dict[str, str] = {k: "" for k in EXTRA_KEYS}
         self.extra_devices: dict[str, dict | None] = {"pv": None, "meter": None, "wallbox": None, "heatpump": None}
         self.extra_sensors: dict[str, list] = {"pv": [], "meter": [], "wallbox": [], "heatpump": []}
+        # Energy counter of each household consumer: {power sensor: energy sensor}.
+        self.consumer_energy: dict[str, str] = {}
         self.discovery_error: str | None = None
         self.ready = False
         self._unsub: Callable[[], None] | None = None
@@ -154,7 +157,7 @@ class Solakon:
         states = {
             st.entity_id: {"state": st.state, "attributes": dict(st.attributes)}
             for st in self.hass.states.async_all("sensor")
-        } if (pv or meter or wallbox or heatpump) else {}
+        } if (pv or meter or wallbox or heatpump or s.get("consumers")) else {}
         self.extra_devices = {"pv": device_info(pv), "meter": device_info(meter), "wallbox": device_info(wallbox),
                               "heatpump": device_info(heatpump)}
         self.extra_sensors = {
@@ -170,6 +173,11 @@ class Solakon:
             **pick_heatpump(self.extra_sensors["heatpump"]),
         }
         self.extra = {k: s["entities"].get(k) or auto.get(k) or "" for k in EXTRA_KEYS}
+        device_of = {e["entity_id"]: e.get("device_id") for e in entries}
+        self.consumer_energy = {}
+        for c in s.get("consumers") or []:
+            dev = device_of.get(c["power"])
+            self.consumer_energy[c["power"]] = c.get("energy") or (pick_consumer_energy(sensors_of(entries, states, dev)) if dev else "")
         for key in ("pv", "meter", "wallbox", "heatpump"):
             if names.get(key) and not self.extra_devices[key]:
                 _LOGGER.warning('Device "%s" not found in Home Assistant', names[key])
@@ -257,7 +265,8 @@ class Solakon:
                                                      "wallboxEnergy", "heatpumpPower", "heatpumpEnergy")},
             },
             "consumers": [
-                {"name": c["name"], "entityId": c["power"], "power": self.sensor_value(c["power"])}
+                {"name": c["name"], "entityId": c["power"], "power": self.sensor_value(c["power"]),
+                 "energyEntityId": self.consumer_energy.get(c["power"], "")}
                 for c in self.get_settings().get("consumers") or []
             ],
             "discoveryError": self.discovery_error,

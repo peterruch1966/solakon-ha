@@ -37,7 +37,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
         "heatpumpPower": "",
         "heatpumpEnergy": "",
     },
-    # Household consumers shown in the energy flow (at most MAX_CONSUMERS): [{"name": str, "power": sensor entity in W / kW}]
+    # Household consumers shown in the energy flow and statistics (at most MAX_CONSUMERS):
+    # [{"name": str, "power": sensor in W / kW, "energy": counter in kWh, empty = found on the power sensor's device}]
     "consumers": [],
     # Manual entity overrides: { solakonKey: entity_id }
     "overrides": {},
@@ -100,11 +101,14 @@ def validate_consumers(consumers: Any) -> list[dict]:
             raise SettingsError("Invalid consumer")
         name = str(c.get("name") or "").strip()[:30]
         power = str(c.get("power") or "").strip()
+        energy = str(c.get("energy") or "").strip()
         if not name and not power:
             continue
         if not name or not _SENSOR.fullmatch(power):
             raise SettingsError("A consumer needs a name and a power sensor")
-        out.append({"name": name, "power": power})
+        if energy and not _SENSOR.fullmatch(energy):
+            raise SettingsError("Invalid energy sensor")
+        out.append({"name": name, "power": power, "energy": energy})
     if len(out) > MAX_CONSUMERS:
         raise SettingsError(f"At most {MAX_CONSUMERS} consumers")
     return out

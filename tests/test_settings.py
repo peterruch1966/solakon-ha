@@ -64,7 +64,7 @@ class ConsumersTest(unittest.TestCase):
         self.assertEqual(validate_consumers([
             {"name": " Waschmaschine ", "power": "sensor.waschmaschine_leistung"},
             {"name": "", "power": ""},
-        ]), [{"name": "Waschmaschine", "power": "sensor.waschmaschine_leistung"}])
+        ]), [{"name": "Waschmaschine", "power": "sensor.waschmaschine_leistung", "energy": ""}])
 
     def test_needs_name_and_sensor(self):
         for bad in ({"name": "Trockner", "power": ""}, {"name": "", "power": "sensor.x"},
@@ -79,7 +79,13 @@ class ConsumersTest(unittest.TestCase):
     def test_validate_normalises_consumers(self):
         s = deep_merge(DEFAULT_SETTINGS, {"consumers": [{"name": "Gefrierschrank ", "power": "sensor.gefrierschrank_power"}]})
         validate(s, True)
-        self.assertEqual(s["consumers"], [{"name": "Gefrierschrank", "power": "sensor.gefrierschrank_power"}])
+        self.assertEqual(s["consumers"], [{"name": "Gefrierschrank", "power": "sensor.gefrierschrank_power", "energy": ""}])
+
+    def test_energy_sensor_is_optional_but_checked(self):
+        c = {"name": "Trockner", "power": "sensor.trockner_leistung", "energy": "sensor.trockner_energie_gesamt"}
+        self.assertEqual(validate_consumers([c]), [c])
+        with self.assertRaises(SettingsError):
+            validate_consumers([{**c, "energy": "number.x"}])
 
 
 if __name__ == "__main__":

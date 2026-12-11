@@ -290,6 +290,7 @@ function renderToday() {
     ['today.in', tot.grid_total_import_energy],
     ['today.wallbox', tot.wallbox_energy],
     ['today.heatpump', tot.heatpump_energy],
+    ...consumerList().map((c) => [c.name, tot[`${c.key}_energy`]]),
   ].filter(([, x]) => x !== undefined);
   $('#today').innerHTML = tiles.map(([k, x]) =>
     `<div class="tile"><div class="t">${esc(t(k))}</div><div class="v">${isNum(x) ? nf(2).format(x) : '–'}<small>kWh</small></div></div>`).join('')
@@ -326,6 +327,9 @@ const EXTRA_ENERGY_KEYS = {
 
 const entityOf = (key) => S?.meta?.[key]?.entityId || null;
 const extraEntity = (key) => S?.extra?.entities?.[key] || null;
+// Household consumers from the settings: statistic keys cons1 … cons3, colours --s-c1 … --s-c3.
+const consumerList = () => (S?.consumers || []).slice(0, 3).map((c, i) => ({ ...c, key: `cons${i + 1}`, color: `--s-c${i + 1}` }));
+const consumerName = (key) => consumerList().find((c) => c.key === key)?.name || key;
 
 function startOfDay(d = new Date()) {
   const x = new Date(d);
@@ -377,6 +381,7 @@ async function history(day) {
   if (extraEntity('pvPower')) ids.pv2_power = extraEntity('pvPower');
   if (extraEntity('wallboxPower')) ids.wallbox_power = extraEntity('wallboxPower');
   if (extraEntity('heatpumpPower')) ids.heatpump_power = extraEntity('heatpumpPower');
+  for (const c of consumerList()) ids[`${c.key}_power`] = c.entityId;
   if (!Object.keys(ids).length) return { start: start.getTime(), end: end.getTime(), series: {} };
 
   const result = await hass.callWS({
@@ -407,6 +412,7 @@ async function statistics(period) {
   const ids = {};
   for (const k of ENERGY_KEYS) if (entityOf(k)) ids[k] = entityOf(k);
   for (const [k, e] of Object.entries(EXTRA_ENERGY_KEYS)) if (extraEntity(e)) ids[k] = extraEntity(e);
+  for (const c of consumerList()) if (c.energyEntityId) ids[`${c.key}_energy`] = c.energyEntityId;
   if (!Object.keys(ids).length) return period === 'today' ? { period, totals: {} } : { period, rows: [] };
 
   const now = new Date();
@@ -440,6 +446,15 @@ async function statistics(period) {
     }
   }
   return { period, rows: [...rows.values()].sort((a, b) => a.start - b.start) };
+}
+
+// All energy counters in HA (Wh / kWh / MWh with a total state class), for the consumers' statistics.
+function energySensors() {
+  return Object.values(hass.states)
+    .filter((s) => s.entity_id.startsWith('sensor.') && ['Wh', 'kWh', 'MWh'].includes(s.attributes.unit_of_measurement)
+      && ['total', 'total_increasing'].includes(s.attributes.state_class))
+    .map((s) => ({ entityId: s.entity_id, name: s.attributes.friendly_name || s.entity_id, state: s.state, unit: s.attributes.unit_of_measurement }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 // All power sensors in HA (W / kW), for choosing the smart meter.
@@ -713,12 +728,16 @@ function renderDeviceSettings() {
 function renderConsumerSettings() {
   const list = S.settings.consumers || [];
   const sensors = meterOptions || [];
+  const energy = energySensors();
   $('#consumers').innerHTML = [0, 1, 2].map((i) => {
     const c = list[i] || { name: '', power: '' };
     const opts = c.power && !sensors.some((o) => o.entityId === c.power) ? [{ entityId: c.power, name: c.power }, ...sensors] : sensors;
+    const eOpts = c.energy && !energy.some((o) => o.entityId === c.energy) ? [{ entityId: c.energy, name: c.energy }, ...energy] : energy;
+    const option = (o, chosen) => `<option value="${esc(o.entityId)}"${o.entityId === chosen ? ' selected' : ''}>${esc(o.name)}${o.state ? ` (${esc(o.state)} ${esc(o.unit)})` : ''}</option>`;
     return `<div class="row"><input type="text" id="cons-name-${i}" maxlength="30" placeholder="${esc(t('set.consumers.name'))}" value="${esc(c.name)}" style="max-width:38%">
-      <select id="cons-power-${i}" style="max-width:60%"><option value="">–</option>${opts.map((o) =>
-        `<option value="${esc(o.entityId)}"${o.entityId === c.power ? ' selected' : ''}>${esc(o.name)}${o.state ? ` (${esc(o.state)} ${esc(o.unit)})` : ''}</option>`).join('')}</select></div>`;
+      <select id="cons-power-${i}" style="max-width:60%"><option value="">–</option>${opts.map((o) => option(o, c.power)).join('')}</select></div>
+      <div class="row"><span class="lbl muted small">${esc(t('set.consumers.energy'))}</span>
+      <select id="cons-energy-${i}" style="max-width:60%"><option value="">${esc(t('set.auto'))}</option>${eOpts.map((o) => option(o, c.energy)).join('')}</select></div>`;
   }).join('');
 }
 
@@ -790,7 +809,10 @@ function drawHistory(h) {
     ['grid', 'grid', '--s-grid'],
     ['wallbox', 'wallbox_power', '--s-wallbox'],
     ['heatpump', 'heatpump_power', '--s-heatpump'],
-  ].filter(([, k]) => s[k]).map(([name, k, color]) => ({ name: name === 'pv2' ? pv2Name() : t(`series.${name}`), color: css(color), points: s[k] }));
+    ...consumerList().map((c) => [c.key, `${c.key}_power`, c.color]),
+  ].filter(([, k]) => s[k]).map(([name, k, color]) => ({
+    name: name === 'pv2' ? pv2Name() : name.startsWith('cons') ? consumerName(name) : t(`series.${name}`), color: css(color), points: s[k],
+  }));
   lineChart($('#chart-power'), { series, xStart, xEnd, unit: 'W', fmt: fmtW, label: t('stats.power'), empty: '–' });
   lineChart($('#chart-soc'), {
     series: s.battery_soc ? [{ name: 'SoC', color: css('--s-battery'), points: s.battery_soc }] : [],
@@ -816,8 +838,9 @@ function drawEnergy(e) {
     ['charge', 'battery_total_charge_energy', '--s-battery'],
     ['wallbox', 'wallbox_energy', '--s-wallbox'],
     ['heatpump', 'heatpump_energy', '--s-heatpump'],
-  ].filter(([, k]) => !['pv2_energy', 'wallbox_energy', 'heatpump_energy'].includes(k) || rows.some((r) => k in r));
-  const name = (n) => (n === 'pv2' ? pv2Name() : t(`series.${n}`));
+    ...consumerList().map((c) => [c.key, `${c.key}_energy`, c.color]),
+  ].filter(([, k]) => !['pv2_energy', 'wallbox_energy', 'heatpump_energy'].includes(k) && !k.startsWith('cons') || rows.some((r) => k in r));
+  const name = (n) => (n === 'pv2' ? pv2Name() : n.startsWith('cons') ? consumerName(n) : t(`series.${n}`));
   const box = $('#chart-energy');
   $('#energy-toggle').textContent = t(energyTable ? 'stats.chart' : 'stats.table');
   if (energyTable) {
@@ -1026,7 +1049,9 @@ function bind(signal) {
     loadToday();
   }, t('ctl.saved')));
   $('#save-consumers').addEventListener('click', () => act(async () => {
-    const consumers = [0, 1, 2].map((i) => ({ name: $(`#cons-name-${i}`).value.trim(), power: $(`#cons-power-${i}`).value }))
+    const consumers = [0, 1, 2].map((i) => ({
+      name: $(`#cons-name-${i}`).value.trim(), power: $(`#cons-power-${i}`).value, energy: $(`#cons-energy-${i}`).value,
+    }))
       .filter((c) => c.name || c.power);
     await ws('update_settings', { settings: { consumers } });
   }, t('ctl.saved')));

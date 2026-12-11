@@ -173,6 +173,16 @@ def pick_heatpump(sensors: list[dict]) -> dict[str, str]:
     return {"heatpumpPower": _best(_power(sensors), power), "heatpumpEnergy": _best(_energy(sensors), energy)}
 
 
+def pick_consumer_energy(sensors: list[dict]) -> str:
+    """Energy counter of a household consumer (e.g. a smart plug), from the sensors of its power sensor's device."""
+    def energy(n, s):
+        if PHASE.search(n) or DAILY.search(n) or s.get("stateClass") not in ("total_increasing", "total") or _has(r"session|target", n):
+            return -1
+        return (2 if _has(r"energ|verbrauch|consum", n) else 0) + (1 if _has(r"total|gesamt|lifetime", n) else 0)
+
+    return _best(_energy(sensors), energy)
+
+
 def device_info(d: dict | None) -> dict | None:
     if not d:
         return None
