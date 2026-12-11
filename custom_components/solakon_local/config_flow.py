@@ -10,7 +10,7 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
-from .const import CONF_DEVICE_ID, DOMAIN, SOLAKON_PLATFORM
+from .const import CONF_DEVICE_ID, CONF_SHOW_PANEL, DOMAIN, SOLAKON_PLATFORM
 
 
 def _schema(default: str | None) -> vol.Schema:
@@ -37,6 +37,11 @@ class SolakonLocalConfigFlow(ConfigFlow, domain=DOMAIN):
 class SolakonLocalOptionsFlow(OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
-            return self.async_create_entry(data={CONF_DEVICE_ID: user_input.get(CONF_DEVICE_ID, "")})
+            return self.async_create_entry(data={
+                CONF_DEVICE_ID: user_input.get(CONF_DEVICE_ID, ""),
+                CONF_SHOW_PANEL: user_input.get(CONF_SHOW_PANEL, True),
+            })
         current = self.config_entry.options.get(CONF_DEVICE_ID, self.config_entry.data.get(CONF_DEVICE_ID))
-        return self.async_show_form(step_id="init", data_schema=_schema(current))
+        show = self.config_entry.options.get(CONF_SHOW_PANEL, True)
+        schema = _schema(current).extend({vol.Optional(CONF_SHOW_PANEL, default=show): selector.BooleanSelector()})
+        return self.async_show_form(step_id="init", data_schema=schema)

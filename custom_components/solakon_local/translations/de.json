@@ -13,8 +13,8 @@
   "options": {
     "step": {
       "init": {
-        "data": { "device_id": "Solakon-ONE-Gerät" },
-        "data_description": { "device_id": "Nur nötig, wenn mehr als ein Solakon ONE vorhanden ist." }
+        "data": { "device_id": "Solakon-ONE-Gerät", "show_panel": "Solakon-Panel in der Seitenleiste anzeigen" },
+        "data_description": { "device_id": "Nur nötig, wenn mehr als ein Solakon ONE vorhanden ist.", "show_panel": "Aus: kein Panel (seine Einstellungen bleiben erhalten); die Ausgangssteuerung läuft weiter." }
       }
     }
   }

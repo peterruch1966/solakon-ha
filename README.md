@@ -80,6 +80,9 @@ under *Configure*). The **Solakon** panel then appears in the sidebar.
 
 Settings made in the panel are stored in HA (`.storage/solakon_local.settings`).
 
+To hide the panel, switch off *Show the Solakon panel in the sidebar* in the integration options
+(*Configure*). The output control keeps running and the panel settings are kept.
+
 ## Smart meter sign
 
 The panel expects grid power **positive = import from the grid, negative = export**. If your meter

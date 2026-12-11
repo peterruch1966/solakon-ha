@@ -11,6 +11,7 @@ VERSION = json.loads((Path(__file__).parent / "manifest.json").read_text(encodin
 SOLAKON_PLATFORM = "solakon_one"
 
 CONF_DEVICE_ID = "device_id"
+CONF_SHOW_PANEL = "show_panel"  # off: no sidebar panel; the output control keeps running
 
 PANEL_URL_PATH = "solakon"
 PANEL_ELEMENT = "solakon-panel"

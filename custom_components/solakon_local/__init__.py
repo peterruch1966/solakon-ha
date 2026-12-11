@@ -13,7 +13,7 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 
 from . import websocket
-from .const import CONF_DEVICE_ID, DOMAIN, PANEL_ELEMENT, PANEL_URL_PATH, STATIC_URL, VERSION
+from .const import CONF_DEVICE_ID, CONF_SHOW_PANEL, DOMAIN, PANEL_ELEMENT, PANEL_URL_PATH, STATIC_URL, VERSION
 from .hub import Hub
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -48,6 +48,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.async_create_background_task(hass, hub.controller.run_forever(), f"{DOMAIN} controller")
     entry.async_on_unload(entry.add_update_listener(_async_reload))
 
+    if not entry.options.get(CONF_SHOW_PANEL, True):
+        return True
     await panel_custom.async_register_panel(
         hass,
         webcomponent_name=PANEL_ELEMENT,
@@ -62,7 +64,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    frontend.async_remove_panel(hass, PANEL_URL_PATH)
+    # The panel is not registered when it is switched off in the options.
+    frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
     data = hass.data[DOMAIN]
     if hub := data["hub"]:
         hub.async_shutdown()

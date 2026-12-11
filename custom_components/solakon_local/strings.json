@@ -13,8 +13,8 @@
   "options": {
     "step": {
       "init": {
-        "data": { "device_id": "Solakon ONE device" },
-        "data_description": { "device_id": "Only needed if you have more than one Solakon ONE." }
+        "data": { "device_id": "Solakon ONE device", "show_panel": "Show the Solakon panel in the sidebar" },
+        "data_description": { "device_id": "Only needed if you have more than one Solakon ONE.", "show_panel": "Off: no panel (its settings are kept); the output control keeps running." }
       }
     }
   }
