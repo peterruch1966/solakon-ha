@@ -32,8 +32,9 @@ DEFAULT_SETTINGS: dict[str, Any] = {
         "pvEnergy": "",
         # Wallbox charging power (W).
         "wallboxPower": "",
-        # Heat pump electrical power (W).
+        # Heat pump electrical power (W) and electricity counter (kWh).
         "heatpumpPower": "",
+        "heatpumpEnergy": "",
     },
     # Manual entity overrides: { solakonKey: entity_id }
     "overrides": {},

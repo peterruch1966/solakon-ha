@@ -153,7 +153,18 @@ def pick_heatpump(sensors: list[dict]) -> dict[str, str]:
         return ((2 if _has(r"electr|elektr|consum|verbrauch|input|aufnahme", n) else 0)
                 + (1 if _has(r"power|leistung", n) else 0))
 
-    return {"heatpumpPower": _best(_power(sensors), power)}
+    def energy(n, s):
+        # Only the whole unit's electricity counter: not the heating / hot water parts, heat produced or weekly sums.
+        if (PHASE.search(n) or s.get("stateClass") not in ("total_increasing", "total")
+                or _has(r"heizung strom|heating (power|energy|consum|electr)|\bww\b|warmwasser|dhw|hot water"
+                        r"|erzeug|produc|therm|week|woche|7 tage", n)):
+            return -1
+        # Any counter works for statistics; prefer a long-running one (lifetime > year > month > day).
+        period = (3 if _has(r"total|gesamt|lifetime", n) else 2 if _has(r"year|jahr", n) else 0 if _has(r"day\b|daily|\btag|heute", n)
+                  else 1)
+        return (2 if _has(r"electr|elektr|strom|consum|verbrauch|input|aufnahme", n) else 0) + period
+
+    return {"heatpumpPower": _best(_power(sensors), power), "heatpumpEnergy": _best(_energy(sensors), energy)}
 
 
 def device_info(d: dict | None) -> dict | None:

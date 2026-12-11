@@ -92,14 +92,34 @@ class PickSensorsTest(unittest.TestCase):
         self.assertEqual(pick_wallbox(sensors("dev-keba")), {"wallboxPower": "sensor.keba_p30_charging_power"})
 
     def test_heatpump(self):
-        self.assertEqual(pick_heatpump(sensors("dev-vitocal")), {"heatpumpPower": "sensor.e3_vitocal_16_power_consumption"})
+        self.assertEqual(pick_heatpump(sensors("dev-vitocal")), {
+            "heatpumpPower": "sensor.e3_vitocal_16_power_consumption",
+            "heatpumpEnergy": "sensor.e3_vitocal_16_power_consumption_today",
+        })
+
+    def test_heatpump_energy_vicare(self):
+        # Sensors of a ViCare E3 Vitocal 16: the whole unit's yearly electricity counter wins over the
+        # heating / hot water parts, the daily counter, heat produced and the weekly sum (no state class).
+        names = {
+            "sensor.e3_vitocal_16_heizung_stromverbrauch_dieses_jahr": "Heizung Stromverbrauch dieses Jahr",
+            "sensor.e3_vitocal_16_ww_stromverbrauch_dieses_jahr": "WW Stromverbrauch dieses Jahr",
+            "sensor.e3_vitocal_16_stromverbrauch_heute": "Stromverbrauch heute",
+            "sensor.e3_vitocal_16_stromverbrauch_dieses_jahr": "Stromverbrauch dieses Jahr",
+            "sensor.e3_vitocal_16_energie": "Energie",
+            "sensor.heizung_e3_vitocal_16_warmepumpeverbrauch": "Wärmepumpeverbrauch",
+            "sensor.heizung_e3_vitocal_16_warmeerzeugung_fur_heizung_heute": "Wärmeerzeugung für Heizung heute",
+            "sensor.e3_vitocal_16_stromverbrauch_letzte_7_tage": "Stromverbrauch letzte 7 Tage",
+        }
+        found = [{"entityId": eid, "name": f"E3 Vitocal 16 {n}", "unit": "kWh", "deviceClass": "energy",
+                  "stateClass": None if "7_tage" in eid else "total_increasing", "state": "1"} for eid, n in names.items()]
+        self.assertEqual(pick_heatpump(found)["heatpumpEnergy"], "sensor.e3_vitocal_16_stromverbrauch_dieses_jahr")
 
     def test_heatpump_unavailable_while_idle(self):
         # The state then has no unit, so the unit comes from the registry entry.
         eid = "sensor.e3_vitocal_16_power_consumption"
         entries = [{**e, "unit_of_measurement": "W"} if e["entity_id"] == eid else e for e in ENTRIES]
         states = {**STATES, eid: {"state": "unavailable", "attributes": {"friendly_name": "Vitocal Power consumption"}}}
-        self.assertEqual(pick_heatpump(sensors_of(entries, states, "dev-vitocal")), {"heatpumpPower": eid})
+        self.assertEqual(pick_heatpump(sensors_of(entries, states, "dev-vitocal"))["heatpumpPower"], eid)
 
     def test_nothing_to_pick(self):
         self.assertEqual(pick_meter([]), {"gridPower": "", "gridImportEnergy": "", "gridExportEnergy": ""})

@@ -168,6 +168,7 @@ const TEMPLATE = `
         <div class="row"><span class="lbl" data-i18n="set.wallbox.power"></span><select id="ent-wallboxPower" style="max-width:60%"></select></div>
         <div class="row"><span class="lbl" data-i18n="set.devices.heatpump"></span><input type="text" id="dev-heatpump" style="max-width:60%"></div>
         <div class="row"><span class="lbl" data-i18n="set.heatpump.power"></span><select id="ent-heatpumpPower" style="max-width:60%"></select></div>
+        <div class="row"><span class="lbl" data-i18n="set.heatpump.energy"></span><select id="ent-heatpumpEnergy" style="max-width:60%"></select></div>
         <div class="btns"><button class="btn" id="save-devices" data-i18n="ctl.save"></button></div>
       </div>
       <div class="card">
