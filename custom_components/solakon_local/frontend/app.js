@@ -277,6 +277,7 @@ function renderToday() {
     ['today.charge', tot.battery_total_charge_energy],
     ['today.discharge', tot.battery_total_discharge_energy],
     ['today.in', tot.grid_total_import_energy],
+    ['today.wallbox', tot.wallbox_energy],
     ['today.heatpump', tot.heatpump_energy],
   ].filter(([, x]) => x !== undefined);
   $('#today').innerHTML = tiles.map(([k, x]) =>
@@ -308,6 +309,7 @@ const EXTRA_ENERGY_KEYS = {
   pv2_energy: 'pvEnergy',
   meter_import_energy: 'gridImportEnergy',
   meter_export_energy: 'gridExportEnergy',
+  wallbox_energy: 'wallboxEnergy',
   heatpump_energy: 'heatpumpEnergy',
 };
 
@@ -362,6 +364,7 @@ async function history(day) {
   for (const k of HISTORY_KEYS) if (entityOf(k)) ids[k] = entityOf(k);
   if (extraEntity('gridPower')) ids.grid = extraEntity('gridPower');
   if (extraEntity('pvPower')) ids.pv2_power = extraEntity('pvPower');
+  if (extraEntity('wallboxPower')) ids.wallbox_power = extraEntity('wallboxPower');
   if (extraEntity('heatpumpPower')) ids.heatpump_power = extraEntity('heatpumpPower');
   if (!Object.keys(ids).length) return { start: start.getTime(), end: end.getTime(), series: {} };
 
@@ -621,6 +624,8 @@ function renderDevice() {
     cards.push(`<div class="card"><h2>${esc(xd.wallbox.name)}</h2>${kvTable([
       [t('dev.model'), [xd.wallbox.manufacturer, xd.wallbox.model].filter(Boolean).join(' ') || null],
       [t('set.wallbox.power'), fmtU(ex('wallboxPower'), 'W', 0)],
+      [t('today.title'), isNum(today?.totals?.wallbox_energy) ? kwh(today.totals.wallbox_energy) : null],
+      [t('set.wallbox.energy'), isNum(ex('wallboxEnergy')) ? kwh(ex('wallboxEnergy')) : null],
     ])}</div>`);
   }
   if (xd.heatpump) {
@@ -668,6 +673,7 @@ const EXTRA_SELECTS = [
   ['gridImportEnergy', 'meter', ['Wh', 'kWh', 'MWh']],
   ['gridExportEnergy', 'meter', ['Wh', 'kWh', 'MWh']],
   ['wallboxPower', 'wallbox', ['W', 'kW']],
+  ['wallboxEnergy', 'wallbox', ['Wh', 'kWh', 'MWh']],
   ['heatpumpPower', 'heatpump', ['W', 'kW']],
   ['heatpumpEnergy', 'heatpump', ['Wh', 'kWh', 'MWh']],
 ];
@@ -757,6 +763,7 @@ function drawHistory(h) {
     ['pv2', 'pv2_power', '--s-pv2'],
     ['battery', 'battery_power', '--s-battery'],
     ['grid', 'grid', '--s-grid'],
+    ['wallbox', 'wallbox_power', '--s-wallbox'],
     ['heatpump', 'heatpump_power', '--s-heatpump'],
   ].filter(([, k]) => s[k]).map(([name, k, color]) => ({ name: name === 'pv2' ? pv2Name() : t(`series.${name}`), color: css(color), points: s[k] }));
   lineChart($('#chart-power'), { series, xStart, xEnd, unit: 'W', fmt: fmtW, label: t('stats.power'), empty: '–' });
@@ -782,8 +789,9 @@ function drawEnergy(e) {
     ['pv2', 'pv2_energy', '--s-pv2'],
     ['output', 'grid_total_export_energy', '--s-output'],
     ['charge', 'battery_total_charge_energy', '--s-battery'],
+    ['wallbox', 'wallbox_energy', '--s-wallbox'],
     ['heatpump', 'heatpump_energy', '--s-heatpump'],
-  ].filter(([, k]) => !['pv2_energy', 'heatpump_energy'].includes(k) || rows.some((r) => k in r));
+  ].filter(([, k]) => !['pv2_energy', 'wallbox_energy', 'heatpump_energy'].includes(k) || rows.some((r) => k in r));
   const name = (n) => (n === 'pv2' ? pv2Name() : t(`series.${n}`));
   const box = $('#chart-energy');
   $('#energy-toggle').textContent = t(energyTable ? 'stats.chart' : 'stats.table');

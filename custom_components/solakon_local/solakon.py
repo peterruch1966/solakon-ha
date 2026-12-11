@@ -28,7 +28,7 @@ from .devices import (
 _LOGGER = logging.getLogger(__name__)
 
 EXTRA_KEYS = ("pvPower", "pvEnergy", "gridPower", "gridImportEnergy", "gridExportEnergy", "wallboxPower",
-              "heatpumpPower", "heatpumpEnergy")
+              "wallboxEnergy", "heatpumpPower", "heatpumpEnergy")
 
 
 def key_from_unique_id(unique_id: str) -> str:
@@ -250,7 +250,7 @@ class Solakon:
                 "devices": self.extra_devices,
                 "entities": self.extra,
                 **{k: self.extra_value(k) for k in ("pvPower", "pvEnergy", "gridImportEnergy", "gridExportEnergy", "wallboxPower",
-                                                     "heatpumpPower", "heatpumpEnergy")},
+                                                     "wallboxEnergy", "heatpumpPower", "heatpumpEnergy")},
             },
             "discoveryError": self.discovery_error,
         }

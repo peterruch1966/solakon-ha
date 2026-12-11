@@ -89,7 +89,17 @@ class PickSensorsTest(unittest.TestCase):
         })
 
     def test_wallbox(self):
-        self.assertEqual(pick_wallbox(sensors("dev-keba")), {"wallboxPower": "sensor.keba_p30_charging_power"})
+        self.assertEqual(pick_wallbox(sensors("dev-keba")), {
+            "wallboxPower": "sensor.keba_p30_charging_power",
+            "wallboxEnergy": "sensor.keba_p30_total_energy",
+        })
+
+    def test_wallbox_energy_skips_session_and_target(self):
+        # KEBA P30: session energy and energy target have no state class and are no counters.
+        found = [{"entityId": f"sensor.keba_p30_{k}", "name": f"KEBA P30 {k.replace('_', ' ')}", "unit": "kWh",
+                  "deviceClass": "energy", "stateClass": sc, "state": "1"}
+                 for k, sc in (("session_energy", None), ("energy_target", None), ("total_energy", "total_increasing"))]
+        self.assertEqual(pick_wallbox(found)["wallboxEnergy"], "sensor.keba_p30_total_energy")
 
     def test_heatpump(self):
         self.assertEqual(pick_heatpump(sensors("dev-vitocal")), {

@@ -142,7 +142,13 @@ def pick_wallbox(sensors: list[dict]) -> dict[str, str]:
             return -1
         return (2 if _has(r"charg|lade", n) else 0) + (1 if _has(r"power|leistung", n) else 0)
 
-    return {"wallboxPower": _best(_power(sensors), power)}
+    def energy(n, s):
+        # The lifetime meter reading; a session counter or energy target is no counter for statistics.
+        if PHASE.search(n) or s.get("stateClass") not in ("total_increasing", "total") or _has(r"session|target|ziel|limit", n):
+            return -1
+        return (2 if _has(r"total|gesamt|lifetime|meter|z(ae|ä)hler", n) else 0) + (0 if DAILY.search(n) else 1)
+
+    return {"wallboxPower": _best(_power(sensors), power), "wallboxEnergy": _best(_energy(sensors), energy)}
 
 
 def pick_heatpump(sensors: list[dict]) -> dict[str, str]:

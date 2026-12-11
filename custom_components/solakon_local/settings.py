@@ -30,8 +30,9 @@ DEFAULT_SETTINGS: dict[str, Any] = {
         # Separate PV inverter: AC power (W) and yield counter (kWh).
         "pvPower": "",
         "pvEnergy": "",
-        # Wallbox charging power (W).
+        # Wallbox charging power (W) and energy counter (kWh).
         "wallboxPower": "",
+        "wallboxEnergy": "",
         # Heat pump electrical power (W) and electricity counter (kWh).
         "heatpumpPower": "",
         "heatpumpEnergy": "",
