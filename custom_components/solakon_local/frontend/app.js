@@ -163,6 +163,7 @@ const ICONS = {
   grid: 'M-5,11l5,-21l5,21M-8,-5h16M-6,2h12M-2.5,-10l2.5,-2l2.5,2',
   wallbox: 'M-7,-11h10v22h-10zM-4,-7h4M-2,-3l-2,4h3l-2,4M3,-5h3v10a2,2 0 0,0 4,0v-4',
   heatpump: 'M-11,-8h22v16h-22zM-4,-5a5,5 0 1,0 0.01,0M-4,-5v10M-9,0h10M5,-4h3M5,0h3M5,4h3',
+  plug: 'M-4,-12v6M4,-12v6M-8,-6h16v5a8,8 0 0,1 -16,0zM0,7v5',
 };
 
 // Battery fill level inside the battery icon, from the state of charge.
@@ -187,14 +188,20 @@ function renderFlow() {
   const hasHeatpump = isNum(hp);
   // The heat pump stays visible while idle or without a power sensor; it then shows "–".
   const showHeatpump = hasHeatpump || !!S.extra?.entities?.heatpumpPower || !!S.extra?.devices?.heatpump;
-  // The wallbox and heat pump are behind the grid meter, so they are taken out of the home consumption.
+  // Household consumers from the settings (at most three), drawn in the bottom row.
+  const consumers = (S.consumers || []).slice(0, 3);
+  // The wallbox, heat pump and consumers are behind the grid meter, so they are taken out of the home consumption.
   const home = hasMeter && isNum(out)
-    ? out + grid + (hasPv2 ? pv2 : 0) - (hasWallbox ? wb : 0) - (hasHeatpump ? hp : 0) : null;
+    ? out + grid + (hasPv2 ? pv2 : 0) - (hasWallbox ? wb : 0) - (hasHeatpump ? hp : 0)
+      - consumers.reduce((a, c) => a + (isNum(c.power) ? c.power : 0), 0) : null;
 
   const N = {
     solar: [152, 82], battery: [52, 180], device: [152, 180], home: [252, 180], grid: [352, 180], pv2: [152, 282],
     wallbox: [252, 82], heatpump: [352, 82],
   };
+  // With consumers the second inverter moves to the top left, so they get the whole bottom row.
+  if (consumers.length) N.pv2 = [52, 82];
+  consumers.forEach((c, i) => { N[`c${i + 1}`] = [152 + i * 100, 282]; });
   const lines = [
     // [from, to, watts (positive = flows from -> to)]
     ['solar', 'device', pv, css('--s-pv')],
@@ -205,6 +212,7 @@ function renderFlow() {
   if (hasPv2) lines.push(['pv2', 'home', pv2, css('--s-pv2')]);
   if (hasWallbox) lines.push(['home', 'wallbox', wb, css('--s-wallbox')]);
   if (showHeatpump) lines.push(['home', 'heatpump', hp, css('--s-heatpump')]);
+  consumers.forEach((c, i) => lines.push(['home', `c${i + 1}`, c.power, css(`--s-c${i + 1}`)]));
 
   let html = '';
   for (const [a, b, w, color] of lines) {
@@ -214,7 +222,7 @@ function renderFlow() {
     html += `<path class="line${active ? ' active' : ''}${active && w < 0 ? ' rev' : ''}" d="M${x1},${y1}L${x2},${y2}" ${active ? `style="stroke:${color}"` : ''}/>`;
   }
   // Labels sit on the side of each node that has no connector.
-  const LABEL_ABOVE = { solar: true, wallbox: true, heatpump: true };
+  const LABEL_ABOVE = { solar: true, wallbox: true, heatpump: true, pv2: consumers.length > 0 };
   const node = (key, icon, label, value, color) => {
     const [x, y] = N[key];
     const on = isNum(value) && Math.abs(value) > 5;
@@ -234,10 +242,13 @@ function renderFlow() {
   html += node('device', 'device', t('flow.device'), null, '');
   html += node('home', 'home', hasMeter ? t('flow.home') : t('flow.output'), hasMeter ? home : out, css('--s-output'));
   html += node('grid', 'grid', hasMeter && grid < -5 ? t('flow.gridOut') : t('flow.grid'), hasMeter ? grid : null, css('--s-grid'));
-  if (hasPv2) html += node('pv2', 'sun', pv2Name().slice(0, 24), pv2, css('--s-pv2'));
+  // Top left there is room for about 14 characters: then show the last word of a longer name ("Solaranlage Hoymiles" -> "Hoymiles").
+  const fit = (n, max) => (n.length <= max ? n : n.split(/\s+/).pop().slice(0, max));
+  if (hasPv2) html += node('pv2', 'sun', consumers.length ? fit(pv2Name(), 14) : pv2Name().slice(0, 24), pv2, css('--s-pv2'));
   if (hasWallbox) html += node('wallbox', 'wallbox', t('flow.wallbox'), wb, css('--s-wallbox'));
   if (showHeatpump) html += node('heatpump', 'heatpump', t('flow.heatpump'), hp, css('--s-heatpump'));
-  svg.setAttribute('viewBox', `0 0 404 ${hasPv2 ? 356 : 256}`);
+  consumers.forEach((c, i) => { html += node(`c${i + 1}`, 'plug', c.name.slice(0, 14), c.power, css(`--s-c${i + 1}`)); });
+  svg.setAttribute('viewBox', `0 0 404 ${hasPv2 || consumers.length ? 356 : 256}`);
   svg.innerHTML = html;
   if (!$('#bat-tip').hidden) showBatteryTip();
 }
@@ -698,8 +709,22 @@ function renderDeviceSettings() {
   }
 }
 
+// Consumer rows: a name and a power sensor each.
+function renderConsumerSettings() {
+  const list = S.settings.consumers || [];
+  const sensors = meterOptions || [];
+  $('#consumers').innerHTML = [0, 1, 2].map((i) => {
+    const c = list[i] || { name: '', power: '' };
+    const opts = c.power && !sensors.some((o) => o.entityId === c.power) ? [{ entityId: c.power, name: c.power }, ...sensors] : sensors;
+    return `<div class="row"><input type="text" id="cons-name-${i}" maxlength="30" placeholder="${esc(t('set.consumers.name'))}" value="${esc(c.name)}" style="max-width:38%">
+      <select id="cons-power-${i}" style="max-width:60%"><option value="">–</option>${opts.map((o) =>
+        `<option value="${esc(o.entityId)}"${o.entityId === c.power ? ' selected' : ''}>${esc(o.name)}${o.state ? ` (${esc(o.state)} ${esc(o.unit)})` : ''}</option>`).join('')}</select></div>`;
+  }).join('');
+}
+
 function renderSettings(force = false) {
   const s = S.settings;
+  if (force || !$('#consumers').children.length) renderConsumerSettings();
   const sel = $('#meter');
   if (force || !sel.options.length) {
     const opts = (meterOptions || []).filter((o) => !Object.values(S.meta).some((m) => m.entityId === o.entityId));
@@ -999,6 +1024,11 @@ function bind(signal) {
     });
     await loadDeviceSensors();
     loadToday();
+  }, t('ctl.saved')));
+  $('#save-consumers').addEventListener('click', () => act(async () => {
+    const consumers = [0, 1, 2].map((i) => ({ name: $(`#cons-name-${i}`).value.trim(), power: $(`#cons-power-${i}`).value }))
+      .filter((c) => c.name || c.power);
+    await ws('update_settings', { settings: { consumers } });
   }, t('ctl.saved')));
   $('#grid-toggle').addEventListener('click', () => { gridTable = !gridTable; loadStats(); });
   $('#rediscover').addEventListener('click', () => act(() => ws('rediscover'), '✓'));

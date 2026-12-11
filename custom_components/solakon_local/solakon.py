@@ -178,6 +178,7 @@ class Solakon:
     def watched_entity_ids(self) -> list[str]:
         ids = set(self.key_to_entity.values())
         ids.update(v for v in self.extra.values() if v)
+        ids.update(c["power"] for c in self.get_settings().get("consumers") or [])
         return sorted(i for i in ids if i)
 
     @callback
@@ -210,7 +211,10 @@ class Solakon:
 
     def extra_value(self, key: str) -> float | None:
         """Value of an extra sensor in W (power) or kWh (energy), None if unavailable."""
-        eid = self.extra.get(key)
+        return self.sensor_value(self.extra.get(key))
+
+    def sensor_value(self, eid: str | None) -> float | None:
+        """Value of a sensor in W (power) or kWh (energy), None if unavailable."""
         st = self.hass.states.get(eid) if eid else None
         v = parse_value(st.state) if st else None
         if not isinstance(v, (int, float)):
@@ -252,6 +256,10 @@ class Solakon:
                 **{k: self.extra_value(k) for k in ("pvPower", "pvEnergy", "gridImportEnergy", "gridExportEnergy", "wallboxPower",
                                                      "wallboxEnergy", "heatpumpPower", "heatpumpEnergy")},
             },
+            "consumers": [
+                {"name": c["name"], "entityId": c["power"], "power": self.sensor_value(c["power"])}
+                for c in self.get_settings().get("consumers") or []
+            ],
             "discoveryError": self.discovery_error,
         }
 

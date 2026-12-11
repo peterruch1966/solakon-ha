@@ -122,7 +122,7 @@ class Hub:
         nxt = deep_merge(self.settings, patch)
         has_meter = bool(nxt["entities"].get("gridPower") or self.solakon.extra.get("gridPower"))
         _checked(lambda: validate(nxt, has_meter))
-        rediscover = any(nxt.get(k) != self.settings.get(k) for k in ("entities", "devices", "overrides"))
+        rediscover = any(nxt.get(k) != self.settings.get(k) for k in ("entities", "devices", "overrides", "consumers"))
         self.settings = nxt
         await self._store.async_save(nxt)
         if rediscover:

@@ -1,6 +1,6 @@
 import unittest
 
-from solakon_local.settings import DEFAULT_SETTINGS, SettingsError, deep_merge, num, validate
+from solakon_local.settings import DEFAULT_SETTINGS, SettingsError, deep_merge, num, validate, validate_consumers
 
 
 class DeepMergeTest(unittest.TestCase):
@@ -56,6 +56,30 @@ class ValidateTest(unittest.TestCase):
         s = self.settings(schedule=[{"start": "22:00", "end": "06:00", "mode": "off"}])
         validate(s, True)
         self.assertEqual(s["control"]["schedule"][0]["watts"], 0)
+
+
+
+class ConsumersTest(unittest.TestCase):
+    def test_normalises_and_drops_empty_rows(self):
+        self.assertEqual(validate_consumers([
+            {"name": " Waschmaschine ", "power": "sensor.waschmaschine_leistung"},
+            {"name": "", "power": ""},
+        ]), [{"name": "Waschmaschine", "power": "sensor.waschmaschine_leistung"}])
+
+    def test_needs_name_and_sensor(self):
+        for bad in ({"name": "Trockner", "power": ""}, {"name": "", "power": "sensor.x"},
+                    {"name": "x", "power": "switch.plug"}, {"name": "x", "power": "sensor.x; drop"}, "text"):
+            with self.assertRaises(SettingsError, msg=repr(bad)):
+                validate_consumers([bad])
+
+    def test_at_most_three(self):
+        with self.assertRaises(SettingsError):
+            validate_consumers([{"name": f"c{i}", "power": f"sensor.c{i}"} for i in range(4)])
+
+    def test_validate_normalises_consumers(self):
+        s = deep_merge(DEFAULT_SETTINGS, {"consumers": [{"name": "Gefrierschrank ", "power": "sensor.gefrierschrank_power"}]})
+        validate(s, True)
+        self.assertEqual(s["consumers"], [{"name": "Gefrierschrank", "power": "sensor.gefrierschrank_power"}])
 
 
 if __name__ == "__main__":

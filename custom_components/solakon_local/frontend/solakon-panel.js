@@ -173,6 +173,12 @@ const TEMPLATE = `
         <div class="btns"><button class="btn" id="save-devices" data-i18n="ctl.save"></button></div>
       </div>
       <div class="card">
+        <h2 data-i18n="set.consumers"></h2>
+        <p class="muted small" data-i18n="set.consumers.hint"></p>
+        <div id="consumers"></div>
+        <div class="btns"><button class="btn" id="save-consumers" data-i18n="ctl.save"></button></div>
+      </div>
+      <div class="card">
         <h2 data-i18n="set.zero"></h2>
         <div class="row"><span class="lbl"><span data-i18n="set.zero.target"></span><span class="muted" data-i18n="set.zero.target.hint"></span></span><span><input type="number" id="z-target" step="5"> W</span></div>
         <div class="row"><span class="lbl" data-i18n="set.zero.deadband"></span><span><input type="number" id="z-deadband" min="0" max="200" step="1"> W</span></div>

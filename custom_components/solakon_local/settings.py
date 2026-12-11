@@ -37,6 +37,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
         "heatpumpPower": "",
         "heatpumpEnergy": "",
     },
+    # Household consumers shown in the energy flow (at most MAX_CONSUMERS): [{"name": str, "power": sensor entity in W / kW}]
+    "consumers": [],
     # Manual entity overrides: { solakonKey: entity_id }
     "overrides": {},
     "control": {
@@ -58,6 +60,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
 
 MODES = ("off", "constant", "zero")
 _TIME = re.compile(r"\d{1,2}:\d{2}")
+_SENSOR = re.compile(r"sensor\.[a-z0-9_]+")
+MAX_CONSUMERS = 3
 
 
 class SettingsError(ValueError):
@@ -86,8 +90,29 @@ def num(value: Any, lo: float, hi: float, name: str) -> int | float:
     return int(n) if n.is_integer() else n
 
 
+def validate_consumers(consumers: Any) -> list[dict]:
+    """Normalised consumer list; entries without a name and sensor are dropped."""
+    if not isinstance(consumers, list):
+        raise SettingsError("Invalid consumers")
+    out = []
+    for c in consumers:
+        if not isinstance(c, dict):
+            raise SettingsError("Invalid consumer")
+        name = str(c.get("name") or "").strip()[:30]
+        power = str(c.get("power") or "").strip()
+        if not name and not power:
+            continue
+        if not name or not _SENSOR.fullmatch(power):
+            raise SettingsError("A consumer needs a name and a power sensor")
+        out.append({"name": name, "power": power})
+    if len(out) > MAX_CONSUMERS:
+        raise SettingsError(f"At most {MAX_CONSUMERS} consumers")
+    return out
+
+
 def validate(settings: dict, has_grid_power: bool) -> None:
-    """Check and normalise the control settings in place."""
+    """Check and normalise the settings in place."""
+    settings["consumers"] = validate_consumers(settings.get("consumers", []))
     c = settings["control"]
     if c.get("mode") not in MODES:
         raise SettingsError("Invalid mode")
