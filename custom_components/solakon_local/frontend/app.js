@@ -190,10 +190,9 @@ function renderFlow() {
   const showHeatpump = hasHeatpump || !!S.extra?.entities?.heatpumpPower || !!S.extra?.devices?.heatpump;
   // Household consumers from the settings (at most three), drawn in the bottom row.
   const consumers = (S.consumers || []).slice(0, 3);
-  // The wallbox, heat pump and consumers are behind the grid meter, so they are taken out of the home consumption.
-  const home = hasMeter && isNum(out)
-    ? out + grid + (hasPv2 ? pv2 : 0) - (hasWallbox ? wb : 0) - (hasHeatpump ? hp : 0)
-      - consumers.reduce((a, c) => a + (isNum(c.power) ? c.power : 0), 0) : null;
+  // The whole usage of the home: everything from the grid and both inverters. The wallbox, heat pump and
+  // consumers are behind the grid meter, so their lines show a part of it.
+  const home = hasMeter && isNum(out) ? out + grid + (hasPv2 ? pv2 : 0) : null;
 
   const N = {
     solar: [152, 82], battery: [52, 180], device: [152, 180], home: [252, 180], grid: [352, 180], pv2: [152, 282],
