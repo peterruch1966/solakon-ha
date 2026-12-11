@@ -1,7 +1,11 @@
 """Constants of the Solakon Local integration (no Home Assistant imports, so the logic stays testable)."""
 
+import json
+from pathlib import Path
+
 DOMAIN = "solakon_local"
-VERSION = "2.0.0"
+# From the manifest, so each release also busts the browser cache of the panel files.
+VERSION = json.loads((Path(__file__).parent / "manifest.json").read_text(encoding="utf-8"))["version"]
 
 # Entities of the official Solakon ONE integration.
 SOLAKON_PLATFORM = "solakon_one"

@@ -59,6 +59,8 @@ def _entry_dict(e: er.RegistryEntry) -> dict:
         "disabled_by": e.disabled_by,
         "name": e.name,
         "original_name": e.original_name,
+        "unit_of_measurement": e.unit_of_measurement,
+        "device_class": e.device_class or e.original_device_class,
     }
 
 

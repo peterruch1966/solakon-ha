@@ -54,14 +54,15 @@ def sensors_of(entries: list[dict], states: dict[str, dict], device_id: str) -> 
             continue
         st = states.get(eid) or {}
         a = st.get("attributes") or {}
-        unit = a.get("unit_of_measurement")
+        # An unavailable sensor (e.g. an idle heat pump) has no unit in its state, so fall back to the registry.
+        unit = a.get("unit_of_measurement") or e.get("unit_of_measurement")
         if unit not in POWER_SCALE and unit not in ENERGY_SCALE:
             continue
         out.append({
             "entityId": eid,
             "name": a.get("friendly_name") or e.get("name") or e.get("original_name") or eid,
             "unit": unit,
-            "deviceClass": a.get("device_class"),
+            "deviceClass": a.get("device_class") or e.get("device_class"),
             "stateClass": a.get("state_class"),
             "state": st.get("state"),
         })

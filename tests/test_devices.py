@@ -94,6 +94,13 @@ class PickSensorsTest(unittest.TestCase):
     def test_heatpump(self):
         self.assertEqual(pick_heatpump(sensors("dev-vitocal")), {"heatpumpPower": "sensor.e3_vitocal_16_power_consumption"})
 
+    def test_heatpump_unavailable_while_idle(self):
+        # The state then has no unit, so the unit comes from the registry entry.
+        eid = "sensor.e3_vitocal_16_power_consumption"
+        entries = [{**e, "unit_of_measurement": "W"} if e["entity_id"] == eid else e for e in ENTRIES]
+        states = {**STATES, eid: {"state": "unavailable", "attributes": {"friendly_name": "Vitocal Power consumption"}}}
+        self.assertEqual(pick_heatpump(sensors_of(entries, states, "dev-vitocal")), {"heatpumpPower": eid})
+
     def test_nothing_to_pick(self):
         self.assertEqual(pick_meter([]), {"gridPower": "", "gridImportEnergy": "", "gridExportEnergy": ""})
 
