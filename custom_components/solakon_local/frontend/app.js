@@ -185,15 +185,15 @@ function renderFlow() {
   const hasWallbox = isNum(wb);
   const hp = ex('heatpumpPower');
   const hasHeatpump = isNum(hp);
-  // The heat pump stays visible while idle, even if its sensor is unavailable then.
-  const showHeatpump = hasHeatpump || !!S.extra?.entities?.heatpumpPower;
+  // The heat pump stays visible while idle or without a power sensor; it then shows "–".
+  const showHeatpump = hasHeatpump || !!S.extra?.entities?.heatpumpPower || !!S.extra?.devices?.heatpump;
   // The wallbox and heat pump are behind the grid meter, so they are taken out of the home consumption.
   const home = hasMeter && isNum(out)
     ? out + grid + (hasPv2 ? pv2 : 0) - (hasWallbox ? wb : 0) - (hasHeatpump ? hp : 0) : null;
 
   const N = {
     solar: [152, 82], battery: [52, 180], device: [152, 180], home: [252, 180], grid: [352, 180], pv2: [152, 282],
-    wallbox: [252, 82], heatpump: [252, 282],
+    wallbox: [252, 82], heatpump: [352, 82],
   };
   const lines = [
     // [from, to, watts (positive = flows from -> to)]
@@ -214,7 +214,7 @@ function renderFlow() {
     html += `<path class="line${active ? ' active' : ''}${active && w < 0 ? ' rev' : ''}" d="M${x1},${y1}L${x2},${y2}" ${active ? `style="stroke:${color}"` : ''}/>`;
   }
   // Labels sit on the side of each node that has no connector.
-  const LABEL_ABOVE = { solar: true, wallbox: true };
+  const LABEL_ABOVE = { solar: true, wallbox: true, heatpump: true };
   const node = (key, icon, label, value, color) => {
     const [x, y] = N[key];
     const on = isNum(value) && Math.abs(value) > 5;
@@ -237,7 +237,7 @@ function renderFlow() {
   if (hasPv2) html += node('pv2', 'sun', pv2Name().slice(0, 24), pv2, css('--s-pv2'));
   if (hasWallbox) html += node('wallbox', 'wallbox', t('flow.wallbox'), wb, css('--s-wallbox'));
   if (showHeatpump) html += node('heatpump', 'heatpump', t('flow.heatpump'), hp, css('--s-heatpump'));
-  svg.setAttribute('viewBox', `0 0 404 ${hasPv2 || showHeatpump ? 356 : 256}`);
+  svg.setAttribute('viewBox', `0 0 404 ${hasPv2 ? 356 : 256}`);
   svg.innerHTML = html;
   if (!$('#bat-tip').hidden) showBatteryTip();
 }
