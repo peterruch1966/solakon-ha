@@ -72,6 +72,14 @@ def _device_dict(d: dr.DeviceEntry) -> dict:
     }
 
 
+def _all_devices(dev_reg: dr.DeviceRegistry) -> list[dr.DeviceEntry]:
+    """Return all device entries. Iterating `devices` yields entries since HA 2026.x and ids before."""
+    items = list(dev_reg.devices)
+    if items and isinstance(items[0], str):
+        return [d for d in map(dev_reg.async_get, items) if d]
+    return items
+
+
 class Solakon:
     def __init__(self, hass: HomeAssistant, get_settings: Callable[[], dict], device_id: str,
                  on_update: Callable[[], None]) -> None:
@@ -121,7 +129,7 @@ class Solakon:
             "manufacturer": d.manufacturer,
         } if d else None
 
-        self._discover_extras([_entry_dict(e) for e in entries], [_device_dict(x) for x in dev_reg.devices.values()])
+        self._discover_extras([_entry_dict(e) for e in entries], [_device_dict(x) for x in _all_devices(dev_reg)])
         self.discovery_error = None if ours else f'No entities of the "{SOLAKON_PLATFORM}" integration found in Home Assistant.'
         _LOGGER.info("Discovered %s Solakon entities", len(mapping))
         self._subscribe()
