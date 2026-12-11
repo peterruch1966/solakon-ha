@@ -193,6 +193,10 @@ function renderFlow() {
   // The whole usage of the home: everything from the grid and both inverters. The wallbox, heat pump and
   // consumers are behind the grid meter, so their lines show a part of it.
   const home = hasMeter && isNum(out) ? out + grid + (hasPv2 ? pv2 : 0) : null;
+  // "Rest": the usage of the home that none of the devices shown accounts for.
+  const parts = [hasWallbox ? wb : null, hasHeatpump ? hp : null, ...consumers.map((c) => c.power)];
+  const showRest = isNum(home) && (hasWallbox || showHeatpump || consumers.length > 0);
+  const rest = showRest ? Math.max(0, home - parts.reduce((a, w) => a + (isNum(w) ? w : 0), 0)) : null;
 
   const N = {
     solar: [152, 82], battery: [52, 180], device: [152, 180], home: [252, 180], grid: [352, 180], pv2: [152, 282],
@@ -200,6 +204,8 @@ function renderFlow() {
   };
   // With consumers the second inverter moves to the top left, so they get the whole bottom row.
   if (consumers.length) N.pv2 = [52, 82];
+  // The rest gets a fifth column, top right next to the heat pump: every other free place would cross a label.
+  if (showRest) N.rest = [452, 82];
   consumers.forEach((c, i) => { N[`c${i + 1}`] = [152 + i * 100, 282]; });
   const lines = [
     // [from, to, watts (positive = flows from -> to)]
@@ -212,6 +218,7 @@ function renderFlow() {
   if (hasWallbox) lines.push(['home', 'wallbox', wb, css('--s-wallbox')]);
   if (showHeatpump) lines.push(['home', 'heatpump', hp, css('--s-heatpump')]);
   consumers.forEach((c, i) => lines.push(['home', `c${i + 1}`, c.power, css(`--s-c${i + 1}`)]));
+  if (showRest) lines.push(['home', 'rest', rest, css('--s-rest')]);
 
   let html = '';
   for (const [a, b, w, color] of lines) {
@@ -221,7 +228,7 @@ function renderFlow() {
     html += `<path class="line${active ? ' active' : ''}${active && w < 0 ? ' rev' : ''}" d="M${x1},${y1}L${x2},${y2}" ${active ? `style="stroke:${color}"` : ''}/>`;
   }
   // Labels sit on the side of each node that has no connector.
-  const LABEL_ABOVE = { solar: true, wallbox: true, heatpump: true, pv2: consumers.length > 0 };
+  const LABEL_ABOVE = { solar: true, wallbox: true, heatpump: true, rest: true, pv2: consumers.length > 0 };
   const node = (key, icon, label, value, color) => {
     const [x, y] = N[key];
     const on = isNum(value) && Math.abs(value) > 5;
@@ -247,7 +254,8 @@ function renderFlow() {
   if (hasWallbox) html += node('wallbox', 'wallbox', t('flow.wallbox'), wb, css('--s-wallbox'));
   if (showHeatpump) html += node('heatpump', 'heatpump', t('flow.heatpump'), hp, css('--s-heatpump'));
   consumers.forEach((c, i) => { html += node(`c${i + 1}`, 'plug', c.name.slice(0, 14), c.power, css(`--s-c${i + 1}`)); });
-  svg.setAttribute('viewBox', `0 0 404 ${hasPv2 || consumers.length ? 356 : 256}`);
+  if (showRest) html += node('rest', 'home', t('flow.rest'), rest, css('--s-rest'));
+  svg.setAttribute('viewBox', `0 0 ${showRest ? 504 : 404} ${hasPv2 || consumers.length ? 356 : 256}`);
   svg.innerHTML = html;
   if (!$('#bat-tip').hidden) showBatteryTip();
 }
