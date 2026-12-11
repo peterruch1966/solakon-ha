@@ -298,6 +298,7 @@ function renderToday() {
     ['today.wallbox', tot.wallbox_energy],
     ['today.heatpump', tot.heatpump_energy],
     ...consumerList().map((c) => [c.name, tot[`${c.key}_energy`]]),
+    ['today.rest', tot.rest_energy],
   ].filter(([, x]) => x !== undefined);
   $('#today').innerHTML = tiles.map(([k, x]) =>
     `<div class="tile"><div class="t">${esc(t(k))}</div><div class="v">${isNum(x) ? nf(2).format(x) : '–'}<small>kWh</small></div></div>`).join('')
@@ -414,6 +415,18 @@ async function history(day) {
   return { start: start.getTime(), end: end.getTime(), series };
 }
 
+// "Rest" energy of a day / month (in place): the home's whole usage minus the devices shown. The whole usage is
+// the Solakon output minus what it charged from the grid, plus the grid meter's import minus export, plus the second
+// inverter. Needs the meter counters and at least one device.
+function addRest(r) {
+  if (!isNum(r.grid_total_export_energy) || !isNum(r.meter_import_energy) || !isNum(r.meter_export_energy)) return;
+  const parts = ['wallbox_energy', 'heatpump_energy', ...consumerList().map((c) => `${c.key}_energy`)].filter((k) => k in r);
+  if (!parts.length) return;
+  const z = (k) => (isNum(r[k]) ? r[k] : 0);
+  const home = z('grid_total_export_energy') - z('grid_total_import_energy') + z('meter_import_energy') - z('meter_export_energy') + z('pv2_energy');
+  r.rest_energy = Math.max(0, Math.round((home - parts.reduce((a, k) => a + z(k), 0)) * 1000) / 1000);
+}
+
 // Energy per day (last 30 days) or month (last 12 months), or today's totals.
 async function statistics(period) {
   const ids = {};
@@ -441,6 +454,7 @@ async function statistics(period) {
     for (const [key, id] of Object.entries(ids)) {
       totals[key] = (result[id] || []).reduce((a, r) => a + (r.change || 0), 0);
     }
+    addRest(totals);
     return { period, totals };
   }
 
@@ -452,7 +466,9 @@ async function statistics(period) {
       rows.get(st)[key] = Math.round((r.change || 0) * 1000) / 1000;
     }
   }
-  return { period, rows: [...rows.values()].sort((a, b) => a.start - b.start) };
+  const sorted = [...rows.values()].sort((a, b) => a.start - b.start);
+  sorted.forEach(addRest);
+  return { period, rows: sorted };
 }
 
 // All energy counters in HA (Wh / kWh / MWh with a total state class), for the consumers' statistics.
@@ -804,10 +820,26 @@ async function loadStats() {
   }
 }
 
+// "Rest" over time: the home's whole usage minus the devices shown, per 5-minute bucket.
+function restSeries(s) {
+  if (!s.active_power || !s.grid) return null;
+  const parts = ['wallbox_power', 'heatpump_power', ...consumerList().map((c) => `${c.key}_power`)].filter((k) => s[k]);
+  if (!parts.length) return null;
+  const at = (k, i) => s[k]?.[i]?.[1];
+  return s.active_power.map(([t, out], i) => {
+    const grid = at('grid', i);
+    if (!isNum(out) || !isNum(grid)) return [t, null];
+    const home = out + grid + (isNum(at('pv2_power', i)) ? at('pv2_power', i) : 0);
+    return [t, Math.max(0, Math.round(home - parts.reduce((a, k) => a + (isNum(at(k, i)) ? at(k, i) : 0), 0)))];
+  });
+}
+
 function drawHistory(h) {
   const xStart = h.start;
   const xEnd = h.end;
-  const s = h.series;
+  const s = { ...h.series };
+  const rest = restSeries(s);
+  if (rest) s.rest_power = rest;
   const series = [
     ['output', 'active_power', '--s-output'],
     ['pv', 'total_pv_power', '--s-pv'],
@@ -817,6 +849,7 @@ function drawHistory(h) {
     ['wallbox', 'wallbox_power', '--s-wallbox'],
     ['heatpump', 'heatpump_power', '--s-heatpump'],
     ...consumerList().map((c) => [c.key, `${c.key}_power`, c.color]),
+    ['rest', 'rest_power', '--s-rest'],
   ].filter(([, k]) => s[k]).map(([name, k, color]) => ({
     name: name === 'pv2' ? pv2Name() : name.startsWith('cons') ? consumerName(name) : t(`series.${name}`), color: css(color), points: s[k],
   }));
@@ -846,7 +879,9 @@ function drawEnergy(e) {
     ['wallbox', 'wallbox_energy', '--s-wallbox'],
     ['heatpump', 'heatpump_energy', '--s-heatpump'],
     ...consumerList().map((c) => [c.key, `${c.key}_energy`, c.color]),
-  ].filter(([, k]) => !['pv2_energy', 'wallbox_energy', 'heatpump_energy'].includes(k) && !k.startsWith('cons') || rows.some((r) => k in r));
+    ['rest', 'rest_energy', '--s-rest'],
+  ].filter(([, k]) => !['pv2_energy', 'wallbox_energy', 'heatpump_energy', 'rest_energy'].includes(k) && !k.startsWith('cons')
+    || rows.some((r) => k in r));
   const name = (n) => (n === 'pv2' ? pv2Name() : n.startsWith('cons') ? consumerName(n) : t(`series.${n}`));
   const box = $('#chart-energy');
   $('#energy-toggle').textContent = t(energyTable ? 'stats.chart' : 'stats.table');

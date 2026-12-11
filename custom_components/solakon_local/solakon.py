@@ -146,11 +146,13 @@ class Solakon:
         s = self.get_settings()
         names = s.get("devices") or {}
         pv = find_device(devices, names.get("pv"))
-        # If no meter device matches by name, use the device of the configured grid power sensor.
-        meter = find_device(devices, names.get("meter"))
-        if not meter and s["entities"].get("gridPower"):
+        # The device of the configured grid power sensor wins over a match by name: names are not unique
+        # (e.g. a FRITZ!Box "tracked device" with the same name as the meter).
+        meter = None
+        if s["entities"].get("gridPower"):
             dev_id = next((e["device_id"] for e in entries if e["entity_id"] == s["entities"]["gridPower"]), None)
             meter = next((d for d in devices if dev_id and d["id"] == dev_id), None)
+        meter = meter or find_device(devices, names.get("meter"))
         wallbox = find_device(devices, names.get("wallbox"))
         heatpump = find_device(devices, names.get("heatpump"), entries)
 
